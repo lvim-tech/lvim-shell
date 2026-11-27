@@ -76,7 +76,7 @@ The dock keys every entry by **(id, layout)**, so the SAME shell opened in a *di
 in each stack, each with its own terminal window). Re-opening the shell in a layout it already occupies just
 **re-shows** that entry (never a duplicate in that stack, and it does not move the shell in the others).
 
-Because lvim-shell launches full-screen TUI apps (vifm, lazygit, htop) that own **every** key — `Esc`,
+Because lvim-shell launches full-screen TUI apps (vifm, gitui, htop) that own **every** key — `Esc`,
 `q`, `<Leader>`, all of it — its terminal gets **zero** dock keymaps: no `<Leader>` owner is installed on
 it. The app keeps all its keys and closes with its own; its exit closes lvim-shell.
 
@@ -85,10 +85,10 @@ it. The app keeps all its keys and closes with its own; its exit closes lvim-she
 Register the command, then launch any bundled tool by name:
 
 ```vim
-:LvimShell yazi
-:LvimShell lazygit ~/project
-:LvimShell lazygit area          " dock in the msgarea zone (editor + statusline above)
-:LvimShell yazi bottom ~/project " a bottom dock, in ~/project
+:LvimShell ranger
+:LvimShell gitui ~/project
+:LvimShell gitui area             " dock in the msgarea zone (editor + statusline above)
+:LvimShell ranger bottom ~/project " a bottom dock, in ~/project
 ```
 
 `:LvimShell <name> [float|area|bottom] [dir]` — `<name>` completes over the addons on `$PATH`;
@@ -118,7 +118,7 @@ border / title / theme. `q` / `<Esc>` close it from the footer or editor.
 (For tools that don't return files, only close / force-close apply — the rest are disabled so the
 program keeps its own keys.)
 
-Optionally add a `:Lvim<Name>` shortcut per installed addon (`:LvimYazi`, `:LvimLazygit`, …):
+Optionally add a `:Lvim<Name>` shortcut per installed addon (`:LvimRanger`, `:LvimGitui`, …):
 
 ```lua
 require("lvim-shell.addons").commands()
@@ -127,7 +127,7 @@ require("lvim-shell.addons").commands()
 Or launch straight from Lua:
 
 ```lua
-require("lvim-shell.addons").run("lazygit", "~/project")
+require("lvim-shell.addons").run("gitui", "~/project")
 ```
 
 ## Addons
@@ -140,7 +140,6 @@ Neovim; the rest just run in the float.
 
 | name     | program                    |
 | -------- | -------------------------- |
-| `yazi`   | File manager (Rust)        |
 | `ranger` | File manager (Python)      |
 | `nnn`    | File manager (fast, C)     |
 | `lf`     | File manager (Go)          |
@@ -196,7 +195,6 @@ require("lvim-shell.addons").registry.my_grep = {
 
 | name      | program              |
 | --------- | -------------------- |
-| `lazygit` | Git TUI (lazygit)    |
 | `gitui`   | Git TUI (Rust)       |
 | `tig`     | Git history browser  |
 | `gitu`    | Git TUI (magit-like) |
@@ -215,7 +213,6 @@ require("lvim-shell.addons").registry.my_grep = {
 
 | name         | program                |
 | ------------ | ---------------------- |
-| `lazydocker` | Docker TUI (lazydocker)|
 | `k9s`        | Kubernetes TUI         |
 | `dry`        | Docker manager         |
 | `ctop`       | Container metrics      |
@@ -295,10 +292,10 @@ rest keep their defaults), or add new ones. Call it before `command()` / `comman
 require("lvim-shell.addons").setup({
     -- pass a direct-colour TERM so neomutt renders real colours
     neomutt = { config = { env = { TERM = "kitty-direct" } } },
-    -- open lazygit in a bottom dock instead of a float
-    lazygit = { mode = "split" },
+    -- open gitui in a bottom dock instead of a float
+    gitui = { mode = "split" },
     -- replace a command outright
-    yazi = { cmd = 'yazi --chooser-file="$LVIM_SHELL_FILE" --cwd-file="$LVIM_SHELL_QUERY"' },
+    ranger = { cmd = 'ranger --choosefile="$LVIM_SHELL_FILE"' },
 })
 require("lvim-shell.addons").command()
 ```
@@ -317,11 +314,11 @@ config table (merged over the defaults):
 local shell = require("lvim-shell")
 
 -- a file-returning tool → write the pick to $LVIM_SHELL_FILE
-shell.float('yazi --chooser-file="$LVIM_SHELL_FILE" .', "<CR>")
+shell.float('ranger --choosefile="$LVIM_SHELL_FILE" .', "<CR>")
 
 -- a plain TUI in a bottom dock
 shell.split(
-    "lazygit",
+    "gitui",
     "<CR>",
     { mappings = { edit = false, split = false, vsplit = false, tabedit = false, qf = false } }
 )

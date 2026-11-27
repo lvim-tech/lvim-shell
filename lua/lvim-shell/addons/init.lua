@@ -67,6 +67,9 @@ end
 ---@field mode? "float"|"split"  how to open (default "float")
 ---@field suffix? string         key replayed after a method key for file-returners (default "<CR>")
 ---@field config? table          extra per-call lvim-shell config
+---@field session? fun(): string?, string?  a name that keeps the program's state apart (exported as $LVC_SESSION), and the dir it starts in
+---@field tab_cmd? string         Ex command the "tab" open method runs instead of `tabedit` …
+---@field tab_needs? string       … when this Ex command exists (e.g. a tab manager that is loaded)
 
 local M = {}
 
@@ -93,6 +96,69 @@ end
 ---@type table<string, LvimShellAddon>
 M.registry = {
     -- ── File managers (return the chosen path) ──────────────────────────────────
+    -- lvc (lvim-fuzzy-commander): two panels. Enter on a file (or the marked ones) is the choice and opens in the
+    -- editor here; `oe` and the other editor commands go to THIS Neovim through its RPC socket (no second editor
+    -- inside the terminal) — unless lvc's own config file names an editor, which wins.
+    lvc = {
+        bin = "lvc",
+        desc = "File commander (two panels)",
+        returns_files = true,
+        -- the "tab" key opens a new lvim-space tab (not a Neovim tabpage) while lvim-space is there
+        tab_cmd = "LvimSpace tab edit",
+        tab_needs = "LvimSpace",
+        -- tabs are kept per lvim-space project (its root is where a project's lvc starts the first time, after that
+        -- where it was left); outside a project one shared set is kept, first started in Neovim's own directory
+        session = function()
+            local ok, st = pcall(require, "lvim-space.api.state")
+            local okd, data = pcall(require, "lvim-space.api.data")
+            if not (ok and okd and st.project_id) then
+                return "no-project", nil
+            end
+            local p = data.find_project_by_id(st.project_id)
+            if not (p and p.path) then
+                return "no-project", nil
+            end
+            return "project-" .. tostring(st.project_id), p.path
+        end,
+        -- lvc draws its own title, bars and key hints: no frame title and no footer button bar around it (the open
+        -- keys — Ctrl-e / x / v / t / q — stay bound)
+        config = {
+            footer = false,
+            -- the frame's own sector keys (C-j down to its footer, C-k back) are not bound: without a footer they
+            -- would only swallow the keys lvc has its own use for (C-j = its button bar, C-k = up); C-q stays the quickfix
+            -- method (lvc quits with C-c q)
+            mappings = { footer = false, nav_up = false },
+            ui = { float = { title = false } },
+            -- Neovim's terminal answers no terminal query and drops kitty graphics: with the outer terminal's variables
+            -- inherited, lvc probes it (cell size, kitty graphics), waits out each probe's timeout and then sends images
+            -- that never show. Empty = not set: lvc draws at once, the font icons and half-block previews.
+            env = {
+                KITTY_WINDOW_ID = "",
+                GHOSTTY_RESOURCES_DIR = "",
+                GHOSTTY_BIN_DIR = "",
+                TERM_PROGRAM = "",
+                ZELLIJ = "",
+            },
+        },
+        cmd = [[VISUAL='nvim --server "$NVIM" --remote' EDITOR='nvim --server "$NVIM" --remote' lvc ${LVC_SESSION:+--session} ${LVC_SESSION:+"$LVC_SESSION"} --chooser-file "$LVIM_SHELL_FILE"]],
+    },
+    -- lfz (lvim-fuzzy-cli): the fuzzy finder as a terminal program. Its editor is replaced by a command that writes the
+    -- chosen files to the result file, so Enter and the open-method keys (Ctrl-e / x / v / t / q) open them in THIS
+    -- Neovim the way the picker does. Its own title, footer and keys stay lvim-shell's out of the way (as for lvc).
+    lfz = {
+        bin = "lfz",
+        desc = "Fuzzy finder (terminal)",
+        returns_files = true,
+        tab_cmd = "LvimSpace tab edit",
+        tab_needs = "LvimSpace",
+        config = {
+            footer = false,
+            mappings = { footer = false, nav_up = false },
+            ui = { float = { title = false } },
+            env = { KITTY_WINDOW_ID = "", GHOSTTY_RESOURCES_DIR = "", GHOSTTY_BIN_DIR = "", TERM_PROGRAM = "", ZELLIJ = "" },
+        },
+        cmd = [[lfz --editor 'printf "%s\n" {file} > "$LVIM_SHELL_FILE"']],
+    },
     yazi = {
         bin = "yazi",
         desc = "File manager (Rust)",
@@ -312,7 +378,12 @@ function M.run(name, dir, position)
     -- `:p` already expands `~` (the only expansion wanted here); `vim.fn.expand` is NOT used because it
     -- also interpolates cmdline-specials (`%` → current file, `#`, `*` …), mangling a directory that
     -- literally contains one of those characters.
-    dir = vim.fn.fnamemodify((dir and dir ~= "") and dir or vim.fn.getcwd(), ":p")
+    local session, session_dir
+    if a.session then
+        session, session_dir = a.session()
+    end
+    local no_dir = not (dir and dir ~= "")
+    dir = vim.fn.fnamemodify(no_dir and (session_dir or vim.fn.getcwd()) or dir, ":p")
     local cmd = a.cmd
 
     ---@type table
@@ -321,6 +392,12 @@ function M.run(name, dir, position)
         ui = { float = { title = "LvimShell " .. pascal(name) } },
         cwd = dir,
     }, a.config or {})
+    if a.session then
+        cfg.env = vim.tbl_extend("force", cfg.env or {}, { LVC_SESSION = session or "" })
+    end
+    if a.tab_cmd and a.tab_needs and vim.fn.exists(":" .. a.tab_needs) == 2 then
+        cfg.tab_cmd = a.tab_cmd
+    end
     if not a.returns_files then
         -- A pure TUI: disable the file-open method mappings so its Ctrl-keys reach the program (close stays).
         cfg = vim.tbl_deep_extend("force", {

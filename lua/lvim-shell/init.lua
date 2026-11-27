@@ -115,6 +115,7 @@ apply_hl()
 ---@field ui { float: LvimShellFloatConfig }
 ---@field dock LvimShellDock     dock integration: managed stack toggle + per-layout geometry overrides
 ---@field edit_cmd string        default open command (also the value METHOD resets to)
+---@field tab_cmd string         the Ex command the "tab" open method runs (default `tabedit`)
 ---@field on_close fun()[]       callbacks run after the shell closes
 ---@field on_open fun()[]        callbacks run after the shell opens
 ---@field footer boolean         show the navigable footer action bar (default true)
@@ -156,6 +157,9 @@ local base_config = {
         force = { float = {}, area = {}, bottom = {} },
     },
     edit_cmd = "edit",
+    -- what the "tab" open method runs, given the file after it (an Ex command): a host with its own idea of a tab
+    -- (a workspace tab manager) names its command here
+    tab_cmd = "tabedit",
     on_close = {},
     on_open = {},
     -- The navigable footer action bar (open methods + close). false = no footer.
@@ -499,7 +503,8 @@ local function check_files(panel)
     else
         if file_exists(files.list) then
             for line in io.lines(files.list) do
-                vim.cmd(panel.method .. " " .. vim.fn.fnameescape(resolve_result_path(panel, line)))
+                local method = panel.method == "tabedit" and (config.tab_cmd or "tabedit") or panel.method
+                vim.cmd(method .. " " .. vim.fn.fnameescape(resolve_result_path(panel, line)))
             end
             panel.method = config.edit_cmd
             os.remove(files.list)
@@ -711,7 +716,15 @@ local function bind_term_keys(panel, suffix, st)
         end
     end
     local function method_map(lhs, cmd)
-        tmap(lhs, "<C-\\><C-n>:lua require('lvim-shell').set_method('" .. cmd .. "')<CR>i" .. suffix)
+        -- Terminal mode is never left: leaving it (even for a moment) puts the buffer in normal mode, whose cursor
+        -- scrolls the narrow `area` window sideways and the program comes back shifted left. The method is set from
+        -- the callback and the key the program opens its selection with is typed straight to the job.
+        tmap(lhs, function()
+            panel.method = cmd
+            if panel.job then
+                pcall(vim.fn.chansend, panel.job, vim.api.nvim_replace_termcodes(suffix, true, false, true))
+            end
+        end)
     end
     method_map(m.edit, "edit")
     method_map(m.tabedit, "tabedit")

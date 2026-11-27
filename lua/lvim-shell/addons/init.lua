@@ -10,7 +10,7 @@
 --   require("lvim-shell.addons").setup({ … })           -- override ONLY specific addons (cmd/env/mode/…)
 --   require("lvim-shell.addons").command()              -- register :LvimShell <name> [dir]  (PRIMARY)
 --   require("lvim-shell.addons").commands()             -- also add per-addon :Lvim<Name> shortcuts (optional)
---   require("lvim-shell.addons").run("gitui", "~/x")  -- launch directly from Lua
+--   require("lvim-shell.addons").run("lazygit", "~/x")  -- launch directly from Lua
 --   require("lvim-shell.addons").available()            -- names whose binary is on PATH
 --
 ---@module "lvim-shell.addons"
@@ -159,6 +159,12 @@ M.registry = {
         },
         cmd = [[lfz --editor 'printf "%s\n" {file} > "$LVIM_SHELL_FILE"']],
     },
+    yazi = {
+        bin = "yazi",
+        desc = "File manager (Rust)",
+        returns_files = true,
+        cmd = 'yazi --chooser-file="$LVIM_SHELL_FILE"',
+    },
     ranger = {
         bin = "ranger",
         desc = "File manager (Python)",
@@ -240,6 +246,7 @@ M.registry = {
     },
 
     -- ── Git ─────────────────────────────────────────────────────────────────────
+    lazygit = { bin = "lazygit", desc = "Git TUI (lazygit)", cmd = "lazygit" },
     gitui = { bin = "gitui", desc = "Git TUI (Rust)", cmd = "gitui" },
     tig = { bin = "tig", desc = "Git history browser", cmd = "tig" },
     gitu = { bin = "gitu", desc = "Git TUI (magit-like)", cmd = "gitu" },
@@ -252,6 +259,7 @@ M.registry = {
     rainfrog = { bin = "rainfrog", desc = "Postgres TUI", cmd = "rainfrog" },
 
     -- ── Containers / Kubernetes / cloud ─────────────────────────────────────────
+    lazydocker = { bin = "lazydocker", desc = "Docker TUI (lazydocker)", cmd = "lazydocker" },
     k9s = { bin = "k9s", desc = "Kubernetes TUI", cmd = "k9s" },
     dry = { bin = "dry", desc = "Docker manager", cmd = "dry" },
     ctop = { bin = "ctop", desc = "Container metrics", cmd = "ctop" },
@@ -314,7 +322,7 @@ end
 --- neomutt with a direct-colour TERM), or replacing a command / mode / suffix. Call before command()/commands().
 ---   require("lvim-shell.addons").setup({
 ---       neomutt = { config = { env = { TERM = "kitty-direct" } } }, -- real colours
----       gitui = { mode = "split" },                                 -- open in a split instead
+---       lazygit = { mode = "split" },                               -- open in a split instead
 ---   })
 ---@param overrides table<string, table>  addon name → a partial spec merged over the default
 ---@return nil
@@ -380,7 +388,7 @@ function M.run(name, dir, position)
 
     ---@type table
     local cfg = vim.tbl_deep_extend("force", {
-        -- the border-title shows the addon, e.g. "LvimShell Ranger"
+        -- the border-title shows the addon, e.g. "LvimShell Yazi"
         ui = { float = { title = "LvimShell " .. pascal(name) } },
         cwd = dir,
     }, a.config or {})
@@ -428,7 +436,7 @@ local function complete_pos_dir(lead)
 end
 
 --- OPTIONAL shortcuts on top of `:LvimShell` — register a `:Lvim<Name>` command for every addon whose binary is
---- on PATH (e.g. `:LvimRanger`, `:LvimGitui`, `:LvimHtop`, `:LvimFzfPreview`). Each takes an optional position
+--- on PATH (e.g. `:LvimYazi`, `:LvimLazygit`, `:LvimHtop`, `:LvimFzfPreview`). Each takes an optional position
 --- (`float`/`area`/`bottom`) and directory. Call once (re-run after installing a new tool to pick it up).
 ---@return nil
 function M.commands()

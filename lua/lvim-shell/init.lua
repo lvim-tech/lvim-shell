@@ -21,7 +21,7 @@
 -- STORES it and passes it back to the lifecycle APIs (`dock.closed`) for THAT entry. It opens THROUGH
 -- `dock.open`, so opening in a layout that already holds a picker or terminal PARKS that occupant rather than
 -- overlapping it (the one-visible-per-layout invariant). Crucially it declares `buffers()` as EMPTY so the dock
--- installs ZERO buffer-local <Leader> owner on the terminal: the launched TUI app (vifm, gitui, htop) owns
+-- installs ZERO buffer-local <Leader> owner on the terminal: the launched TUI app (vifm, lazygit, htop) owns
 -- every key. The app closes with its OWN keys; its exit routes through `dock.closed` (by the stored key) to
 -- reveal the LIFO-next parked consumer. With `config.dock.dock_stack = false` (or an older lvim-utils lacking
 -- the manager) it opens the frame DIRECTLY — un-managed standalone, geometry still central (`dock.slot` + the
@@ -86,7 +86,7 @@ apply_hl()
 ---@field query string  path the command writes an optional quickfix title to; exported as $LVIM_SHELL_QUERY
 
 ---@class LvimShellFloatConfig
----@field title? string|false  frame title (e.g. "LvimShell Ranger"); false/nil hides it
+---@field title? string|false  frame title (e.g. "LvimShell Yazi"); false/nil hides it
 ---@field title_pos? string    title alignment: "left" | "center" (default) | "right"
 ---@field border? any          frame border (default: the shared lvim-utils border)
 ---@field float_hl string      highlight for the terminal window Normal (default LvimShellNormal)
@@ -182,13 +182,13 @@ local base_config = {
         vsplit = "<C-v>",
         tabedit = "<C-t>",
         edit = "<C-e>",
-        close = "<C-Space>",
-        -- Force-close chord — a fallback for programs that swallow <C-Space>. A double chord so it doesn't
+        close = "<C-x><C-q>",
+        -- Force-close chord — a fallback for programs that swallow the close key. A double chord so it doesn't
         -- shadow the program's keys (and pure-TUI addons disable the single-key methods, so it's conflict-free).
         force_close = "<C-x><C-x>",
         -- Jump from the terminal to the footer action bar (frame sector-down).
         footer = "<C-j>",
-        -- Frame sector-up (footer ↔ terminal). Leave the shell with close (q / Esc / C-Space).
+        -- Frame sector-up (footer ↔ terminal). Leave the shell with close (q / Esc / C-x C-q).
         nav_up = "<C-k>",
         qf = "<C-q>",
     },
@@ -584,7 +584,7 @@ local function park(panel)
     panel._parking = false
 end
 
---- Close the session (idempotent, the SELF-close path — the `<C-Space>` close key, the app exiting on its own,
+--- Close the session (idempotent, the SELF-close path — the `<C-x><C-q>` close key, the app exiting on its own,
 --- the frame's on_escape, the footer close button). Tears the frame down, then — when the session was opened
 --- THROUGH the dock — notifies the manager by its STORED ENTRY KEY (`dock.closed(panel.key)`) so it drops THIS
 --- (id, layout) entry from its stack and reveals the LIFO-next parked consumer (or collapses that layout). No
@@ -817,7 +817,7 @@ local function footer_bar(panel, suffix)
         -- has to say where they are written down (the real key is bound in `bind_term_keys`, terminal-NORMAL).
         help = { key = label(m.help), name = "help", no_hotkey = true, run = show_help },
     }
-    -- Only a method whose mapping is actually BOUND gets a button. A pure TUI (gitui, htop, …) launches with
+    -- Only a method whose mapping is actually BOUND gets a button. A pure TUI (lazygit, htop, …) launches with
     -- its open-method mappings disabled (`edit=false, …` — so its own Ctrl-chords reach the program), and such a
     -- button is MEANINGLESS: it emits no file to open. surface.bar keeps a name-only record (for hint labels
     -- that carry no key), so the drop MUST happen here — filter the display groups to bound method ids; any
@@ -1058,7 +1058,7 @@ end
 --- `layout` and each callback reading/writing its OWN `panel` slot.
 ---
 --- APP-SAFETY: `buffers` returns an EMPTY table on purpose. lvim-shell launches full-screen TUI apps (vifm,
---- gitui, htop) that OWN every key — Esc / q / `<Leader>` / all chords. The dock installs its buffer-local
+--- lazygit, htop) that OWN every key — Esc / q / `<Leader>` / all chords. The dock installs its buffer-local
 --- `<Leader>` owner on `consumer.buffers()`; an empty `{}` makes that install a no-op (dock's `install_leader`
 --- loops over the list, so zero buffers = zero maps). So the app's terminal gets NO dock keymaps — the app
 --- keeps all its keys, closes with its OWN, and its exit closes this session (`do_self_close` → `dock.closed`).

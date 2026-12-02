@@ -68,8 +68,8 @@ lvim-shell is a consumer of the shared lvim-utils **dock-stack manager**, which 
 window per layout**. Opening lvim-shell in a layout (`float` / `area` / `bottom`) that already holds a
 picker or terminal **parks** that occupant (keeping its state) and shows the shell in its place — the two
 never overlap. The parked occupant stays on that layout's stack, so `<Leader>n` / `<Leader>p` cycle back to
-it, and closing the shell reveals it again. Without the dock-stack manager (an older lvim-utils, or
-`dock.dock_stack = false`) the shell simply opens its frame directly — un-managed, no parking or cycling.
+it, and closing the shell reveals it again. With
+`dock.dock_stack = false` the shell simply opens its frame directly — un-managed, no parking or cycling.
 
 The dock keys every entry by **(id, layout)**, so the SAME shell opened in a *different* layout is a
 **separate live entry** — a shell can be docked in `float`, `bottom` **and** `area` **at once** (one entry
@@ -460,6 +460,6 @@ POSIX-shell; on Windows supply your own equivalent `cmd`.)
 ## Theming
 
 The terminal window uses `LvimShellNormal`, self-themed from the lvim-utils palette and re-applied on every
-colorscheme change (transparent-aware; falls back to `NormalFloat` without lvim-utils). Point `float_hl` at any
+colorscheme change (transparent-aware). Point `float_hl` at any
 group to override. The border, title and footer come from the lvim-utils **frame chassis** — they follow its
 shared groups, so the shell matches every other lvim-tech panel automatically.

@@ -23,8 +23,7 @@
 -- overlapping it (the one-visible-per-layout invariant). Crucially it declares `buffers()` as EMPTY so the dock
 -- installs ZERO buffer-local <Leader> owner on the terminal: the launched TUI app (vifm, lazygit, htop) owns
 -- every key. The app closes with its OWN keys; its exit routes through `dock.closed` (by the stored key) to
--- reveal the LIFO-next parked consumer. With `config.dock.dock_stack = false` (or an older lvim-utils lacking
--- the manager) it opens the frame DIRECTLY — un-managed standalone, geometry still central (`dock.slot` + the
+-- reveal the LIFO-next parked consumer. With `config.dock.dock_stack = false` it opens the frame DIRECTLY — un-managed standalone, geometry still central (`dock.slot` + the
 -- per-layout `config.dock.force` override), just not in the stack. `config.dock.force.<layout>` anchors a
 -- per-layout size / backdrop override on TOP of the shared `dock.geometry`.
 --
@@ -42,28 +41,14 @@ vim.api.nvim_create_autocmd("FileType", {
     group = group,
 })
 
---- Define a highlight group as a `default` link (a fallback link for the group when lvim-utils' palette
---- theming has not defined it; the frame chassis itself still requires lvim-ui / lvim-utils).
----@param name string
----@param link string
-local function hl_link(name, link)
-    vim.api.nvim_set_hl(0, name, { link = link, default = true })
-end
-
 --- Self-theme the terminal window's Normal group from the lvim-utils palette (re-applied on colorscheme change
 --- via highlight.bind), transparent-aware. The border / title / footer come from the frame chassis' own groups.
---- Falls back to NormalFloat when lvim-utils is absent.
 ---@return nil
 local function apply_hl()
-    local ok, hl = pcall(require, "lvim-utils.highlight")
-    if ok and type(hl.bind) == "function" then
-        hl.bind(function(colors)
-            local c = colors or require("lvim-utils.colors")
-            return { LvimShellNormal = { fg = c.fg, bg = c.transparent and c.none or c.bg } }
-        end)
-    else
-        hl_link("LvimShellNormal", "NormalFloat")
-    end
+    require("lvim-utils.highlight").bind(function(colors)
+        local c = colors or require("lvim-utils.colors")
+        return { LvimShellNormal = { fg = c.fg, bg = c.transparent and c.none or c.bg } }
+    end)
 end
 
 apply_hl()
@@ -278,24 +263,8 @@ local M = {}
 ---@type string
 local DOCK_ID = "lvim-shell"
 
---- Cached `lvim-utils.dock` module — nil = unprobed, false = probed & absent (an older lvim-utils without the
---- dock manager; then lvim-shell opens its frame directly, un-managed — the standalone fallback).
----@type table|false|nil
-local dock_mod = nil
-
---- The dock-stack manager, or nil when lvim-utils lacks it. Opening THROUGH it is what enforces the
---- one-visible-per-layout invariant (any other consumer in the target layout is PARKED, not overlapped).
----@return table?
-local function get_dock()
-    if dock_mod == nil then
-        local ok, m = pcall(require, "lvim-utils.dock")
-        dock_mod = ok and m or false
-    end
-    return dock_mod or nil
-end
-
 --- Build the live effective config for a session: the per-call user config merged over the defaults into a
---- FRESH deepcopy (shared lvim-utils.utils.merge, with a vim.tbl_deep_extend fallback). Never mutates
+--- FRESH deepcopy (shared lvim-utils.utils.merge). Never mutates
 --- `base_config` — the target is a deepcopy.
 ---@param user_config table|nil
 ---@return LvimShellConfig
@@ -304,18 +273,14 @@ local function build_config(user_config)
     if user_config == nil then
         return merged
     end
-    local ok, uu = pcall(require, "lvim-utils.utils")
-    if ok and type(uu.merge) == "function" then
-        return uu.merge(merged, user_config)
-    end
-    return vim.tbl_deep_extend("force", merged, user_config)
+    return require("lvim-utils.utils").merge(merged, user_config)
 end
 
 --- OPTIONAL persistent setup: deep-merge `opts` into the module's DEFAULT config (`base_config`) IN PLACE, so
 --- they become the effective defaults for every subsequent M.float / M.split. Additive and backward-compatible
 --- — the plugin works without ever calling it, and a per-call `user_config` still overrides these defaults
 --- (`build_config` deepcopies the updated `base_config`, then merges the per-call table over it). Uses the
---- shared lvim-utils.utils.merge (clean array-replace) when present, else a guarded `vim.tbl_deep_extend`.
+--- shared lvim-utils.utils.merge (clean array-replace).
 ---
 --- Configure lvim-shell and register its command surface. `opts` is the base config (float / mappings / …)
 --- PLUS two addon keys owned by setup (so a consumer only calls setup and gets `:LvimShell`):
@@ -331,12 +296,7 @@ function M.setup(opts)
     local addon_shortcuts = opts.addon_commands
     opts.addons, opts.addon_commands = nil, nil
 
-    local ok, uu = pcall(require, "lvim-utils.utils")
-    if ok and type(uu.merge) == "function" then
-        uu.merge(base_config, opts)
-    else
-        base_config = vim.tbl_deep_extend("force", base_config, opts)
-    end
+    require("lvim-utils.utils").merge(base_config, opts)
 
     -- Register the addons + the canonical `:LvimShell` command — setup owns this now, so consumers no longer
     -- wire `addons.setup()` / `addons.command()` by hand.
@@ -592,11 +552,11 @@ end
 ---@param panel LvimShellPanel
 ---@return nil
 local function do_self_close(panel)
-    local d = get_dock()
+    local d = require("lvim-utils.dock")
     local docked = panel._docked -- capture BEFORE teardown resets it
     local key = panel.key
     close_frame(panel)
-    if d and docked and key then
+    if docked and key then
         -- `d.closed` returns whether the entry was PARKED (kept — keep_closed + a live job) or dropped.
         -- Keep our key when parked, so the session re-summons / a later close still targets this entry.
         local ok, kept = pcall(d.closed, key)
@@ -1030,14 +990,12 @@ local function open_frame(panel, layout)
         -- (schedule) because this runs INSIDE the dock's own `do_show`, where re-entrant stack mutation is unsafe;
         -- by the time it runs `dock.open` has returned and `panel.key` (the stored entry key) is set.
         if docked then
-            local d = get_dock()
-            if d then
-                vim.schedule(function()
-                    if panel.key then
-                        pcall(d.closed, panel.key)
-                    end
-                end)
-            end
+            local d = require("lvim-utils.dock")
+            vim.schedule(function()
+                if panel.key then
+                    pcall(d.closed, panel.key)
+                end
+            end)
         end
         return false
     end
@@ -1119,9 +1077,9 @@ end
 --- Open `cmd` in a frame-hosted terminal at `layout` ("float" centred, "area" cmdline dock, "bottom" bottom
 --- dock). Per-layout one-shot guard: a no-op only when a shell is ALREADY open in THIS layout (a shell in a
 --- DIFFERENT layout is a separate live entry and does not block this open). Routes THROUGH the shared dock
---- manager when present (`dock.open`) so opening in a layout that already holds a picker / terminal PARKS that
---- occupant instead of overlapping it (the one-visible-per-layout invariant); falls back to a direct frame open
---- when the dock is absent (an older lvim-utils). Stores the returned dock entry KEY on the panel.
+--- manager (`dock.open`) so opening in a layout that already holds a picker / terminal PARKS that
+--- occupant instead of overlapping it (the one-visible-per-layout invariant); with `dock.dock_stack = false`
+--- the frame is opened directly. Stores the returned dock entry KEY on the panel.
 ---@param cmd string|string[]
 ---@param suffix string
 ---@param user_config table|nil
@@ -1139,8 +1097,8 @@ local function open_shell(cmd, suffix, user_config, layout)
     -- dock when it was docked (re-pushes the entry + re-attaches via consumer.show → open_frame), else
     -- a direct frame open. A dead session (no live job) falls through to the fresh-open body below.
     if panel.term_buf and vim.api.nvim_buf_is_valid(panel.term_buf) and panel.job then
-        local d = get_dock()
-        if d and panel._docked then
+        local d = require("lvim-utils.dock")
+        if panel._docked then
             panel.key = d.open(get_consumer(panel, layout))
         else
             open_frame(panel, layout)
@@ -1164,16 +1122,15 @@ local function open_shell(cmd, suffix, user_config, layout)
     panel.term_buf = vim.api.nvim_create_buf(false, true)
     vim.bo[panel.term_buf].bufhidden = "hide"
 
-    local d = get_dock()
-    if d and panel.config.dock.dock_stack then
+    local d = require("lvim-utils.dock")
+    if panel.config.dock.dock_stack then
         panel._docked = true
         -- SHOW-OR-CREATE by (id, layout) — parks any OTHER visible consumer in `layout` (zero overlap), pushes
         -- THIS entry to the top of that stack, and calls `consumer.show` → `open_frame` synchronously. STORE the
         -- returned ENTRY KEY: `do_self_close` passes it back to `dock.closed` for THIS entry.
         panel.key = d.open(get_consumer(panel, layout))
     else
-        -- Un-managed standalone open: either the dock manager is absent (older lvim-utils) OR the user turned
-        -- `dock.dock_stack` off. Geometry is STILL central (`open_frame` derives it from `dock.slot(layout)` + the
+        -- Un-managed standalone open: the user turned `dock.dock_stack` off. Geometry is STILL central (`open_frame` derives it from `dock.slot(layout)` + the
         -- `config.dock.force[layout]` override) — the frame simply does NOT enter the stack (no park, not cyclable).
         panel._docked = false
         panel.key = nil

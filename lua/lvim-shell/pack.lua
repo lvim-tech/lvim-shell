@@ -3,10 +3,11 @@
 ---@module "lvim-shell.pack"
 
 return {
-    requires = {},
-    optional = {
-        "lvim-tech/lvim-space",
+    requires = {
         "lvim-tech/lvim-ui",
         "lvim-tech/lvim-utils",
+    },
+    optional = {
+        "lvim-tech/lvim-space",
     },
 }

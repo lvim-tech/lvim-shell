@@ -31,12 +31,10 @@ function M.check()
     end
 
     -- The shared dock-stack manager enforces one-visible-per-layout (no overlap) and makes the shell cyclable.
-    -- Optional: absent → the shell opens its frame directly (standalone), still correct, just un-managed.
+    -- It is part of lvim-utils; when that is missing the error above already says so.
     local ok_dock, dock = pcall(require, "lvim-utils.dock")
     if ok_dock and type(dock) == "table" and type(dock.open) == "function" then
         health.ok("lvim-utils.dock found — one-visible-per-layout (no overlap), cyclable, app-safe (no dock keymaps)")
-    else
-        health.info("lvim-utils.dock not found — the shell opens its frame directly (un-managed standalone)")
     end
 
     -- setup() is optional (persistent defaults); confirm the entry point resolves.

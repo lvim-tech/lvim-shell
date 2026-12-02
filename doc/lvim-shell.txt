@@ -36,8 +36,8 @@ enforces ONE VISIBLE window per layout. Opening lvim-shell in a layout
 that occupant (keeping its state) and shows the shell in its place — the two
 never overlap. The parked occupant stays on that layout's stack, so
 `<Leader>n` / `<Leader>p` cycle back to it and closing the shell reveals it
-again. Without the dock-stack manager (an older lvim-utils, or
-`dock.dock_stack = false`) the shell opens its frame directly — un-managed, no
+again. With
+`dock.dock_stack = false` the shell opens its frame directly — un-managed, no
 parking or cycling.
 
 The dock keys every entry by (id, LAYOUT), so the SAME shell opened in a
@@ -63,6 +63,17 @@ and closes with its own; its exit closes lvim-shell.
     from the palette. Every shell open builds on `lvim-ui.surface`, so these are
     hard requirements — there is no rounded-border standalone fallback (only the
     LvimShellNormal highlight has a default link).
+  - lvim-space — optional (an addon's tab-opening key uses its tabs).
+
+Native install (|vim.pack|): >lua
+    vim.pack.add({
+        { src = "https://github.com/lvim-tech/lvim-utils" },
+        { src = "https://github.com/lvim-tech/lvim-ui" },
+        { src = "https://github.com/lvim-tech/lvim-shell" },
+    })
+<
+lvim-pack reads `lua/lvim-shell/pack.lua` and installs the required plugins by itself;
+other plugin managers do not, so list them.
 
 ==============================================================================
 3. USAGE                                                 *lvim-shell-usage*
@@ -210,8 +221,7 @@ inherits the global unchanged. Each layout may carry `height`, `height_auto`,
 6. THEMING                                              *lvim-shell-theming*
 
 The terminal window uses `LvimShellNormal`, self-themed from the lvim-utils
-palette and re-applied on every colorscheme change (transparent-aware; falls back
-to NormalFloat without lvim-utils). Point `float_hl` at any group to override. The
+palette and re-applied on every colorscheme change (transparent-aware). Point `float_hl` at any group to override. The
 border, title and footer come from the lvim-utils FRAME chassis and follow its
 shared groups, so the shell matches every other lvim-tech panel automatically.
 
@@ -269,8 +279,8 @@ with `.registry` / `.available()`.
 ==============================================================================
 8. HEALTH                                                *lvim-shell-health*
 
-|:checkhealth| lvim-shell checks the Neovim version and whether lvim-utils is
-present for the shared border + palette theming.
+|:checkhealth| lvim-shell checks the Neovim version and that lvim-ui and
+lvim-utils (both required) are present.
 
 ==============================================================================
 vim:tw=78:ts=8:et:ft=help:norl:

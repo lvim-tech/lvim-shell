@@ -14,6 +14,7 @@ selected file). Ships **~55 ready-made launchers** for popular tools, exposed th
 Requires Neovim >= 0.12 (it hosts the terminal via `jobstart({ term = true })`) and
 [lvim-ui](https://github.com/lvim-tech/lvim-ui) + [lvim-utils](https://github.com/lvim-tech/lvim-utils)
 (the frame chassis + palette theming every shell open builds on).
+Optional: [lvim-space](https://github.com/lvim-tech/lvim-space) (the tab-opening key of an addon uses its tabs).
 
 lvim-shell is a small per-call API (`require("lvim-shell").float` / `.split`) plus the bundled addons
 registry. The one line you run at startup is `require("lvim-shell.addons").command()`, which registers
@@ -32,6 +33,8 @@ Install and manage it from the LVIM package manager — open the **Plugins** tab
 lvim-installer installs plugins through Neovim's built-in `vim.pack`, so no external plugin manager is needed.
 
 ### Native (vim.pack)
+
+lvim-pack reads `lua/lvim-shell/pack.lua` and installs the required plugins by itself; other plugin managers do not, so list them.
 
 ```lua
 vim.pack.add({

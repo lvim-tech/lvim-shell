@@ -123,7 +123,7 @@ list, and close.
 A launched command returns paths in either of two ways:
 
 FILES (default) ~
-lvim-shell allocates fresh PER-SESSION temp files (|vim.fn.tempname()| — private
+lvim-shell allocates fresh PER-SESSION temp files (|tempname()| — private
 to this Neovim, auto-removed on exit, and deleted again after each read; never a
 lingering, shared /tmp path) and exports their paths to the job:
 
@@ -140,7 +140,7 @@ can act on the parent Neovim directly with no files, e.g. >
     nvim --server "$NVIM" --remote-expr "v:lua.require'lvim-shell'.close()"
 <
 WINDOWS ~
-The result-file paths are platform-agnostic (|vim.fn.tempname()|); on Windows
+The result-file paths are platform-agnostic (|tempname()|); on Windows
 their backslashes are normalised to forward slashes so they splice cleanly into
 the shell command (cmd/pwsh, rg/fzf accept them). The $LVIM_SHELL_QF reader also
 tolerates a leading drive letter, so `C:\path\file.lua:12:3:text` (or `C:/…`)
@@ -249,7 +249,7 @@ Register the primary command from your config: >lua
     require("lvim-shell.addons").command()   -- :LvimShell <name> [dir]
 <
                                                                  *:LvimShell*
-:LvimShell {name} [float|area|bottom] [dir]
+:LvimShell {name} `[float|area|bottom]` [dir]
         Launch the addon {name} (completed over the addons found on PATH). The
         optional LAYOUT overrides where it opens — `float` (default, centred),
         `area` (the msgarea/cmdline dock) or `bottom` (a bottom dock); area and
